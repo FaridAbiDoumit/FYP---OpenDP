@@ -1,0 +1,43 @@
+\documentclass{article}
+\input{../../lib.sty}
+
+\title{\texttt{TVInnerMeasure for ZeroConcentratedDivergence}}
+\author{OpenDP TV extension}
+\date{}
+
+\begin{document}
+\maketitle
+
+\contrib
+Proves soundness of \texttt{TVInnerMeasure::tighten} for \texttt{ZeroConcentratedDivergence} in \texttt{mod.rs}.
+
+\section{Hoare Triple}
+\subsection*{Precondition}
+$Y, Y'$ are $\rho$-close under the zero-concentrated divergence and $d_{TV}(Y, Y') \le \eta$.
+
+\subsection*{Pseudocode}
+\begin{lstlisting}[language=Python]
+def tighten(rho, eta):
+    eta = check_eta(eta)
+    if rho == inf: return rho, eta
+    return rho, min(eta, sqrt_up(rho / 2), sqrt_up(1 - exp(-rho)))
+\end{lstlisting}
+
+\subsection*{Postcondition}
+\begin{theorem}
+The output $(\rho, \eta')$ satisfies $d_{TV}(Y, Y') \le \eta'$.
+\end{theorem}
+
+\begin{proof}
+$\rho$-zCDP bounds every R\'enyi divergence of order $\alpha > 1$ by $\alpha\rho$; letting $\alpha \to 1$,
+$\mathrm{KL}(Y \| Y') \le \rho$.
+Pinsker's inequality gives $d_{TV} \le \sqrt{\mathrm{KL}/2} \le \sqrt{\rho/2}$
+and the Bretagnolle-Huber inequality \cite[Lemma 2.6]{tsybakov2009introduction} gives
+$d_{TV} \le \sqrt{1 - e^{-\mathrm{KL}}} \le \sqrt{1 - e^{-\rho}}$.
+The implementation rounds $\rho/2$ and the square root up, and computes $1 - e^{-\rho}$ as the negation
+of a downward-rounded $\mathrm{expm1}(-\rho)$, so each value is an upper bound.
+\end{proof}
+
+\bibliographystyle{alpha}
+\bibliography{tv}
+\end{document}

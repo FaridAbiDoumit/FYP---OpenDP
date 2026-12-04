@@ -677,6 +677,15 @@ def _slice_to_numpy(raw: FfiSlicePtr, type_name: RuntimeType):
     return np.ctypeslib.as_array(array_ptr, shape=(raw.contents.len,)).copy()
 
 
+def _is_nested_f64_tuple(inner_type_names) -> bool:
+    """True for the type ((f64, f64), f64), the distance of WithTV<Approximate<MaxDivergence>>."""
+    return (
+        len(inner_type_names) == 2
+        and str(inner_type_names[0]) == "(f64, f64)"
+        and inner_type_names[1] == "f64"
+    )
+
+
 def _tuple_to_slice(
     val: tuple[Any, ...], type_name: Union[RuntimeType, str]
 ) -> FfiSlicePtr:
@@ -689,6 +698,17 @@ def _tuple_to_slice(
         raise TypeError(
             "type_name members must have same length as tuple"
         )  # pragma: no cover
+
+    if _is_nested_f64_tuple(inner_type_names):
+        # ((f64, f64), f64): the distance of WithTV<Approximate<MaxDivergence>>, passed as three f64s
+        inner, last = val
+        if not isinstance(inner, tuple) or len(inner) != 2:
+            raise TypeError("expected a value of the form ((f64, f64), f64)")
+        flat = [_check_and_cast_scalar("f64", v) for v in (*inner, last)]
+        array = (ctypes.c_void_p * 3)(
+            *(ctypes.cast(ctypes.pointer(ctypes.c_double(v)), ctypes.c_void_p) for v in flat)
+        )
+        return _wrap_in_slice(ctypes.pointer(array), 3)
 
     if inner_type_names == ["f64", "ExtrinsicObject"]:
         score_ptr = ctypes.pointer(ctypes.c_double(val[0]))
@@ -727,6 +747,10 @@ def _slice_to_tuple(raw: FfiSlicePtr, type_name: RuntimeType) -> tuple[Any, ...]
     inner_type_names = type_name.args
     void_array_ptr = ctypes.cast(raw.contents.ptr, ctypes.POINTER(ctypes.c_void_p))
     ptr_data: list[ctypes.c_void_p] = void_array_ptr[0 : raw.contents.len]
+
+    if _is_nested_f64_tuple(inner_type_names):
+        a, b, c = (ctypes.cast(p, ctypes.POINTER(ctypes.c_double)).contents.value for p in ptr_data[:3])
+        return ((a, b), c)
 
     if inner_type_names == ["PrivacyProfile", "f64"]:
         curve = ctypes.cast(ptr_data[0], AnyObjectPtr)

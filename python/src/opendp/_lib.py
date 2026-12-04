@@ -32,7 +32,8 @@ def _load_library():
     if lib_dir.exists():
         from importlib.machinery import EXTENSION_SUFFIXES
 
-        suffixes = EXTENSION_SUFFIXES + [".dylib"]
+        # ".dll" lets Windows developer builds load rust/target/debug/opendp.dll
+        suffixes = EXTENSION_SUFFIXES + [".dylib", ".dll"]
 
         lib_dir_file_names = [
             str(p.name)

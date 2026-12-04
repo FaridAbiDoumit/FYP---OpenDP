@@ -12,12 +12,11 @@ fn test_make_noise_ibig_laplace() -> Fallible<()> {
     );
 
     assert!(
-        ZExpFamily::<1> { scale: rbig!(-1) }
-            .make_noise(space.clone())
+        MakeNoise::<_, _, crate::measures::MaxDivergence>::make_noise(ZExpFamily::<1> { scale: rbig!(-1) }, space.clone())
             .is_err()
     );
 
-    let m_noise = ZExpFamily::<1> { scale: rbig!(1) }.make_noise(space.clone())?;
+    let m_noise: crate::core::Measurement<_, _, crate::measures::MaxDivergence, _> = ZExpFamily::<1> { scale: rbig!(1) }.make_noise(space.clone())?;
     assert_eq!(m_noise.map(&rbig!(1))?, 1.0);
     assert!(m_noise.invoke(&vec![IBig::from(1)]).is_ok());
 
@@ -32,12 +31,11 @@ fn test_make_noise_ibig_gaussian() -> Fallible<()> {
     );
 
     assert!(
-        ZExpFamily::<2> { scale: rbig!(-1) }
-            .make_noise(space.clone())
+        MakeNoise::<_, _, crate::measures::ZeroConcentratedDivergence>::make_noise(ZExpFamily::<2> { scale: rbig!(-1) }, space.clone())
             .is_err()
     );
 
-    let m_noise = ZExpFamily::<2> { scale: rbig!(1) }.make_noise(space.clone())?;
+    let m_noise: crate::core::Measurement<_, _, crate::measures::ZeroConcentratedDivergence, _> = ZExpFamily::<2> { scale: rbig!(1) }.make_noise(space.clone())?;
     assert_eq!(m_noise.map(&rbig!(1))?, 0.5);
     assert!(m_noise.invoke(&vec![IBig::from(1)]).is_ok());
 

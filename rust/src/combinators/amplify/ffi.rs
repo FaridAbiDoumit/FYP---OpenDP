@@ -6,7 +6,7 @@ use crate::error::Fallible;
 use crate::ffi::any::{
     AnyFunction, AnyMeasure, AnyMetric, AnyObject, CallbackFn, Downcast, wrap_func,
 };
-use crate::measures::{Approximate, MaxDivergence};
+use crate::measures::{Approximate, MaxDivergence, WithTV};
 use crate::metrics::ChangeOneDistance;
 
 #[bootstrap(
@@ -27,7 +27,7 @@ use crate::metrics::ChangeOneDistance;
 ///
 /// # Arguments
 /// * `input_metric` - ChangeOneDistance on the fixed-size sample.
-/// * `output_measure` - MaxDivergence or Approximate<MaxDivergence>.
+/// * `output_measure` - MaxDivergence, Approximate<MaxDivergence>, or their `with_tv` versions (Ghazi & Issa, Proposition 1).
 /// * `privacy_map` - Privacy map for the complete analysis of the sample.
 /// * `population_size` - Number of records in the fixed-size population.
 /// * `sample_size` - Number of records sampled without replacement.
@@ -81,7 +81,15 @@ fn amplify_without_replacement(
 
     dispatch!(
         monomorphize,
-        [(output_measure.type_, [MaxDivergence, Approximate<MaxDivergence>])],
+        [(
+            output_measure.type_,
+            [
+                MaxDivergence,
+                Approximate<MaxDivergence>,
+                WithTV<MaxDivergence>,
+                WithTV<Approximate<MaxDivergence>>
+            ]
+        )],
         (output_measure, privacy_map, population_size, sample_size)
     )
 }

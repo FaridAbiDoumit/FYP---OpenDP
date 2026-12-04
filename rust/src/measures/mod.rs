@@ -205,6 +205,33 @@ impl<M: Measure> Measure for Approximate<M> {
     type Distance = (M::Distance, f64);
 }
 
+/// Privacy measure that augments an inner privacy measure PM with the total variation of the mechanism.
+///
+/// In the following definition, $d$ corresponds to $(d', \eta)$ when also quantified over all adjacent datasets,
+/// where $d'$ is the distance under PM and $\eta$ bounds the total variation distance.
+/// This is (epsilon, delta)-DP with eta-TV of Ghazi & Issa,
+/// [Total Variation Meets Differential Privacy](https://arxiv.org/abs/2311.01553), when PM is `Approximate<MaxDivergence>`.
+///
+/// # Proof Definition
+///
+/// ## `d`-closeness
+/// For any two distributions $Y, Y'$ and 2-tuple $d = (d', \eta)$,
+/// where $d'$ is a distance with respect to privacy measure PM and $\eta \in [0, 1]$,
+/// we say that $Y, Y'$ are $d$-close under the with-TV PM measure
+/// whenever $Y, Y'$ are $d'$-close under PM, and
+///
+/// ```math
+/// d_{TV}(Y, Y') = \sup_{S \subseteq \mathrm{Supp}(Y)} \left(\Pr[Y \in S] - \Pr[Y' \in S]\right) \le \eta.
+/// ```
+///
+/// Total variation is symmetric, so $\eta$-TV is equivalent to $(0, \eta)$-DP.
+#[derive(Clone, PartialEq, Debug, Default)]
+pub struct WithTV<PM: Measure>(pub PM);
+
+impl<M: Measure> Measure for WithTV<M> {
+    type Distance = (M::Distance, f64);
+}
+
 /// Privacy measure used to define $\rho$-zero concentrated differential privacy.
 ///
 /// In the following proof definition, $d$ corresponds to $\rho$ when also quantified over all adjacent datasets.

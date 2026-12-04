@@ -1,0 +1,52 @@
+\documentclass{article}
+\input{../../lib.sty}
+
+\title{\texttt{AmplifyWithoutReplacement for WithTV<MaxDivergence>} and \texttt{WithTV<Approximate<MaxDivergence>>}}
+\author{OpenDP TV extension}
+\date{}
+
+\begin{document}
+\maketitle
+
+\contrib
+Proves soundness of \texttt{amplify\_tv\_map} in \texttt{mod.rs}, which implements Proposition 1 of Ghazi \& Issa
+(\emph{Total Variation Meets Differential Privacy}, arXiv:2311.01553).
+
+\subsection*{Precondition}
+\texttt{privacy\_map} bounds the complete sample-level analysis under \texttt{ChangeOneDistance} on a sample of
+\texttt{sample\_size} records drawn uniformly without replacement, independently of the data, from a population of
+\texttt{population\_size} records, and sample membership is not disclosed (the \texttt{honest-but-curious} conditions of
+\texttt{amplify\_without\_replacement}).
+
+\subsection*{Pseudocode}
+\begin{lstlisting}[language=Python]
+p = inf_div(sample_size, population_size)
+eps, delta, eta = triple(privacy_map(1))
+adjacent = check_triple(ln1p_up(p * expm1_up(eps)), up(p * delta), max(up(p * eta), up(p * delta)))
+def map(d):
+    eps_g, delta_g = group_privacy_approx((eps, delta) of adjacent, d)
+    eta_g = min(up(d * eta), 1)
+    return tighten(eps_g, min(delta_g, eta_g), eta_g)
+\end{lstlisting}
+
+\subsection*{Postcondition}
+\begin{theorem}
+For population datasets at change-one distance $d$, the subsampled analysis is $\texttt{map}(d)$-close under \texttt{WithTV<MO>}.
+\end{theorem}
+
+\begin{proof}
+\textbf{Adjacent populations.} By \cite[Theorem 9]{balle2018subsampling} the $(\epsilon, \delta)$ part amplifies to
+$(\ln(1 + p(e^\epsilon - 1)), p\delta)$. The TV part is the special case $(0, \eta)$ of the same theorem: an $\eta$-TV mechanism is
+$(0, \eta)$-DP, so the subsampled mechanism is $(0, p\eta)$-DP, i.e. $p\eta$-TV (Proposition 1; the appendix of the paper
+also shows that the three bounds are attained simultaneously). Directed rounding of each operation yields upper bounds, and
+$\eta \ge \delta$ is preserved after rounding by taking the maximum.
+\textbf{Groups.} For $d$ substitutions, \texttt{group\_privacy\_approx} gives the $(\epsilon, \delta)$ bound
+(its proof is the existing one for \texttt{Approximate<MaxDivergence>}), and the triangle inequality for the total variation metric
+gives $d_{TV} \le d\eta$. Since $\eta$-TV implies $(0, \eta)$-DP, $\delta$ can be lowered to $\min(\delta_g, \eta_g)$.
+\texttt{tighten} preserves validity by its proof.
+\textbf{Scope.} The proposition covers uniform sampling without replacement only. It is not applied to Poisson sampling.
+\end{proof}
+
+\bibliographystyle{alpha}
+\bibliography{../tv/tv}
+\end{document}

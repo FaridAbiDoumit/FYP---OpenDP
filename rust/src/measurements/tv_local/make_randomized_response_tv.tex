@@ -1,0 +1,28 @@
+\documentclass{article}
+\input{../../lib.sty}
+
+\title{\texttt{make\_randomized\_response\_tv}}
+\author{OpenDP TV extension}
+\date{}
+
+\begin{document}
+\maketitle
+
+\contrib
+Proves the TV map of \texttt{make\_randomized\_response\_tv} in \texttt{mod.rs}.
+
+\begin{theorem}
+For any two inputs $x \ne x'$, the outputs of \texttt{make\_randomized\_response(categories, prob)} satisfy
+$d_{TV} \le p - (1 - p)/(k - 1)$, where $k$ = \texttt{len(categories)} and $p$ = \texttt{prob}.
+\end{theorem}
+
+\begin{proof}
+For a member $x$, the output is $x$ with probability $p$ and each other category with probability $(1-p)/(k-1)$:
+\texttt{sample\_bernoulli\_float(prob)} is exact and the lie is uniform among the other $k - 1$ categories.
+For a non-member, the output is uniform over the $k$ categories.
+Two member rows differ only at $x$ and $x'$, giving $d_{TV} = p - (1-p)/(k-1)$.
+A member row and the uniform row give $d_{TV} = p - 1/k$, which is smaller since $(1-p)/(k-1) \le 1/k$ for $p \ge 1/k$.
+Two non-member rows are equal. The implementation rounds the subtracted term down and the difference up.
+\texttt{make\_with\_tv} then applies \texttt{tighten} by its proof; distance 0 gives TV 0.
+\end{proof}
+\end{document}

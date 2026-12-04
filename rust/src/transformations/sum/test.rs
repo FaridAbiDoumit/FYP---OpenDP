@@ -506,7 +506,7 @@ fn default_pairwise_and_discrete_gaussian() -> Fallible<()> {
         VectorDomain::new(AtomDomain::new_closed((0, 10))?).with_size(3),
         SymmetricDistance,
     )?;
-    let noise = crate::measurements::make_gaussian(
+    let noise = crate::measurements::make_gaussian::<_, _, crate::measures::ZeroConcentratedDivergence>(
         sum.output_domain.clone(),
         sum.output_metric.clone(),
         2.,

@@ -1,0 +1,23 @@
+\documentclass{article}
+\input{../../lib.sty}
+
+\title{\texttt{make\_randomized\_response\_bool\_tv}}
+\author{OpenDP TV extension}
+\date{}
+
+\begin{document}
+\maketitle
+
+\contrib
+Proves the TV map of \texttt{make\_randomized\_response\_bool\_tv} in \texttt{mod.rs}.
+
+\begin{theorem}
+For inputs $x \ne x'$, the outputs of \texttt{make\_randomized\_response\_bool(prob)} satisfy $d_{TV} = 2p - 1$.
+\end{theorem}
+
+\begin{proof}
+The output is the true bit with probability $p$ (\texttt{sample\_bernoulli\_float} is exact), so the two output laws are
+Bernoulli($p$) and Bernoulli($1 - p$), whose total variation is $|2p - 1| = 2p - 1$ for $p \ge 1/2$.
+The implementation rounds $2p - 1$ up, and \texttt{make\_with\_tv} applies \texttt{tighten} by its proof.
+\end{proof}
+\end{document}

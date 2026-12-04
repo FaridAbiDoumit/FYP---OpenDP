@@ -9,9 +9,9 @@ use crate::measurements::{MakeNoise, NoiseDomain, NoisePrivacyMap, ZExpFamily};
 use crate::{
     core::{Domain, Measurement, PrivacyMap},
     error::Fallible,
-    measures::MaxDivergence,
+    measures::{MaxDivergence, WithTV},
     metrics::L1Distance,
-    traits::InfCast,
+    traits::{InfCast, InfExpM1},
 };
 
 #[cfg(test)]
@@ -109,6 +109,45 @@ impl NoisePrivacyMap<L1Distance<RBig>, MaxDivergence> for ZExpFamily<1> {
 
             // d_in / scale
             f64::inf_cast(d_in / scale.clone())
+        }))
+    }
+}
+
+/// Upper bound on the total variation of discrete Laplace noise (scale `t`) under an L1 shift of at most `d_in`.
+///
+/// Shifts are integer vectors, so their L1 norm is at most m = floor(d_in).
+/// A coordinate shifted by d_i has TV at most 1 - exp(-d_i (1/(2t) + ln cosh(1/(2t)))),
+/// and the maximal coupling bound 1 - prod_i (1 - TV_i) adds the exponents.
+/// With ln cosh(u) <= u^2 / 2, the exponent is at most x = m/(2t) + m/(8t^2), giving 1 - e^{-x}.
+pub(crate) fn discrete_laplace_tv(scale: &RBig, d_in: &RBig) -> Fallible<f64> {
+    let m = RBig::from(d_in.floor());
+    if m.is_zero() {
+        return Ok(0.0);
+    }
+    if scale.is_zero() {
+        return Ok(1.0);
+    }
+    let x = &m / (scale * RBig::from(2u8)) + &m / (scale * scale * RBig::from(8u8));
+    let x = f64::inf_cast(x)?;
+    // 1 - e^{-x}: round expm1(-x) down, then negate
+    Ok((-((-x).neg_inf_exp_m1()?)).min(1.0))
+}
+
+#[proven(
+    proof_path = "measurements/noise/distribution/laplace/NoisePrivacyMap_WithTV_for_ZExpFamily1.tex"
+)]
+impl NoisePrivacyMap<L1Distance<RBig>, WithTV<MaxDivergence>> for ZExpFamily<1> {
+    fn noise_privacy_map(
+        &self,
+        input_metric: &L1Distance<RBig>,
+        _output_measure: &WithTV<MaxDivergence>,
+    ) -> Fallible<PrivacyMap<L1Distance<RBig>, WithTV<MaxDivergence>>> {
+        let epsilon_map = self.noise_privacy_map(input_metric, &MaxDivergence)?;
+        let scale = self.scale.clone();
+        Ok(PrivacyMap::new_fallible(move |d_in: &RBig| {
+            let epsilon = epsilon_map.eval(d_in)?;
+            let eta = discrete_laplace_tv(&scale, d_in)?;
+            <MaxDivergence as crate::combinators::TVInnerMeasure>::tighten(epsilon, eta)
         }))
     }
 }

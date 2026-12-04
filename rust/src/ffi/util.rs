@@ -16,7 +16,7 @@ use crate::error::*;
 use crate::ffi::any::{AnyObject, AnyOdometerQueryable, AnyQueryable, Downcast};
 use crate::measures::ffi::ExtrinsicDivergence;
 use crate::measures::{
-    Approximate, MaxDivergence, PrivacyProfile, RenyiDivergence, SmoothedMaxDivergence,
+    Approximate, MaxDivergence, PrivacyProfile, RenyiDivergence, SmoothedMaxDivergence, WithTV,
     ZeroConcentratedDivergence,
 };
 use crate::metrics::ffi::ExtrinsicDistance;
@@ -415,10 +415,13 @@ lazy_static! {
             // measures
             type_vec![MaxDivergence, SmoothedMaxDivergence, ZeroConcentratedDivergence, RenyiDivergence, ExtrinsicDivergence],
             type_vec![Approximate, <MaxDivergence, SmoothedMaxDivergence, ZeroConcentratedDivergence, RenyiDivergence, ExtrinsicDivergence>],
+            type_vec![WithTV, <MaxDivergence, Approximate<MaxDivergence>, ZeroConcentratedDivergence>],
 
             // measure distances
             type_vec![PrivacyProfile],
-            vec![t!((PrivacyProfile, f64))]
+            vec![t!((PrivacyProfile, f64))],
+            // WithTV<Approximate<MaxDivergence>>::Distance
+            vec![t!(((f64, f64), f64))]
         ].into_iter().chain(polars_types).flatten().collect();
         let descriptors: HashSet<_> = types.iter().map(|e| &e.descriptor).collect();
         assert_eq!(descriptors.len(), types.len(), "detected duplicate TYPES");

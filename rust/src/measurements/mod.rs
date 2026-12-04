@@ -49,6 +49,16 @@ mod randomized_response;
 pub use randomized_response::*;
 
 #[cfg(feature = "contrib")]
+mod tv_local;
+#[cfg(feature = "contrib")]
+pub use tv_local::*;
+
+#[cfg(all(feature = "idealized-numerics", feature = "contrib"))]
+mod staircase;
+#[cfg(all(feature = "idealized-numerics", feature = "contrib"))]
+pub use staircase::*;
+
+#[cfg(feature = "contrib")]
 mod randomized_response_bitvec;
 #[cfg(feature = "contrib")]
 pub use randomized_response_bitvec::*;

@@ -1,0 +1,108 @@
+# TV-aware privacy accounting: deterministic tests on every pull request, statistical audits nightly.
+name: TV accounting
+
+on:
+  pull_request:
+    paths:
+      - "rust/src/combinators/tv/**"
+      - "rust/src/combinators/amplify/**"
+      - "rust/src/measurements/tv_local/**"
+      - "rust/src/measurements/staircase/**"
+      - "rust/src/measurements/noise/**"
+      - "python/src/opendp/extras/tv/**"
+      - "python/test/extras/tv/**"
+      - ".github/workflows/tv.yml"
+  schedule:
+    - cron: "0 3 * * *"
+  workflow_dispatch:
+
+jobs:
+  python-prototype:
+    # pure-Python prototype: no compiled library needed (OPENDP_HEADLESS)
+    runs-on: ubuntu-22.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.11"
+      - run: pip install numpy scipy mpmath hypothesis pytest deprecated
+      - name: Deterministic tests (target < 2 minutes)
+        working-directory: python/test/extras/tv
+        env:
+          OPENDP_HEADLESS: "true"
+          PYTHONPATH: ${{ github.workspace }}/python/src
+          # fast mode: 200 Hypothesis examples, four slow cases skipped (~2.5 min locally).
+          # The nightly job runs everything at 10,000 examples (~2 h).
+          TV_FAST: "1"
+          TV_HYPOTHESIS_EXAMPLES: "200"
+        # run from a copy without the package __init__, which imports the compiled library
+        run: |
+          mkdir -p /tmp/tv && cp *.py *.json /tmp/tv && rm -f /tmp/tv/__init__.py
+          cd /tmp/tv && python -m pytest -p no:cacheprovider -q --rootdir=/tmp/tv \
+            test_tv_accountant.py test_tv_properties.py test_tv_calculators.py \
+            test_tv_region.py test_tv_local.py test_tv_dpsgd.py test_tv_golden.py
+      - name: Mutation smoke test
+        run: python tools/tv_mutation_check.py
+
+  rust-port:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v6
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Unit tests
+        working-directory: rust
+        run: cargo test --lib --features untrusted -- tv staircase amplify randomized_response laplace gaussian
+
+  cross-implementation:
+    needs: [python-prototype, rust-port]
+    runs-on: ubuntu-22.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v6
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.11"
+      - run: pip install numpy scipy mpmath hypothesis pytest deprecated
+      - name: Build library and bindings
+        working-directory: rust
+        run: cargo build --features untrusted,bindings
+      - name: Integration and golden-corpus tests
+        working-directory: python
+        env:
+          PYTHONPATH: ${{ github.workspace }}/python/src
+          TV_HYPOTHESIS_EXAMPLES: "1000"
+        run: python -m pytest -p no:cacheprovider -q test/extras/tv/test_tv_opendp.py test/extras/tv/test_tv_golden.py
+
+  audits:
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-22.04
+    timeout-minutes: 300
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.11"
+      - run: pip install numpy scipy mpmath hypothesis pytest deprecated
+      - name: Full deterministic suite (10,000 Hypothesis examples, slow cases included)
+        working-directory: python/test/extras/tv
+        env:
+          OPENDP_HEADLESS: "true"
+          PYTHONPATH: ${{ github.workspace }}/python/src
+          TV_HYPOTHESIS_EXAMPLES: "10000"
+        run: |
+          mkdir -p /tmp/tvfull && cp *.py *.json /tmp/tvfull && rm -f /tmp/tvfull/__init__.py
+          cd /tmp/tvfull && python -m pytest -p no:cacheprovider -q --rootdir=/tmp/tvfull \
+            test_tv_accountant.py test_tv_properties.py test_tv_calculators.py \
+            test_tv_region.py test_tv_local.py test_tv_dpsgd.py test_tv_golden.py
+      - name: Statistical audits (fixed seeds, 1e-6 false-alarm rate each)
+        working-directory: python/test/extras/tv
+        env:
+          OPENDP_HEADLESS: "true"
+          PYTHONPATH: ${{ github.workspace }}/python/src
+          TV_NIGHTLY: "1"
+        run: |
+          mkdir -p /tmp/tv && cp *.py *.json /tmp/tv && rm -f /tmp/tv/__init__.py
+          cd /tmp/tv && python -m pytest -p no:cacheprovider -q --rootdir=/tmp/tv test_tv_audits.py

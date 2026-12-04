@@ -1,0 +1,45 @@
+\documentclass{article}
+\input{../../lib.sty}
+
+\title{\texttt{TVInnerMeasure for Approximate<MaxDivergence>}}
+\author{OpenDP TV extension}
+\date{}
+
+\begin{document}
+\maketitle
+
+\contrib
+Proves soundness of \texttt{TVInnerMeasure::tighten} for \texttt{Approximate<MaxDivergence>} in \texttt{mod.rs}.
+
+\section{Hoare Triple}
+\subsection*{Precondition}
+$Y, Y'$ are $(\epsilon, \delta)$-close under \texttt{Approximate<MaxDivergence>} and $d_{TV}(Y, Y') \le \eta$.
+
+\subsection*{Pseudocode}
+\begin{lstlisting}[language=Python]
+def tighten((epsilon, delta), eta):
+    eta = check_eta(eta)
+    delta = min(delta, eta)
+    eta = max(min(eta, max_tv(epsilon, delta)), delta)
+    return (epsilon, delta), eta
+\end{lstlisting}
+
+\subsection*{Postcondition}
+\begin{theorem}
+The output $((\epsilon, \delta'), \eta')$ satisfies: $Y, Y'$ are $(\epsilon, \delta')$-close and $d_{TV}(Y, Y') \le \eta'$.
+\end{theorem}
+
+\begin{proof}
+For every event $S$, $\Pr[Y \in S] - \Pr[Y' \in S] \le d_{TV}(Y, Y') \le \eta \le e^\epsilon \Pr[Y' \in S] - \Pr[Y' \in S] + \eta$,
+so $\Pr[Y \in S] \le e^\epsilon \Pr[Y' \in S] + \eta$: the pair is $(\epsilon, \eta)$-close.
+It is also $(\epsilon, \delta)$-close, hence $(\epsilon, \min(\delta, \eta))$-close.
+By \cite[Remark 1]{ghazi2024tv}, $(\epsilon, \delta')$-closeness implies
+$d_{TV} \le \delta' + (1 - \delta')\tanh(\epsilon/2)$, and \texttt{max\_tv} returns an upper bound of this quantity
+(upward-rounded products and sums of upper bounds).
+So $d_{TV}(Y, Y') \le \min(\eta, \texttt{max\_tv}(\epsilon, \delta'))$.
+Finally $\delta' \le \eta$, so taking the maximum with $\delta'$ does not change the value.
+\end{proof}
+
+\bibliographystyle{alpha}
+\bibliography{tv}
+\end{document}

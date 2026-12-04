@@ -1,0 +1,30 @@
+\documentclass{article}
+\input{../../lib.sty}
+
+\title{\texttt{make\_randomized\_response\_erasure}}
+\author{OpenDP TV extension}
+\date{}
+
+\begin{document}
+\maketitle
+
+\contrib
+Proves the privacy map of \texttt{make\_randomized\_response\_erasure} in \texttt{mod.rs}.
+
+\begin{theorem}
+For inputs $x \ne x'$, the outputs are $\epsilon_a$-close under the max divergence and within total variation $\eta_a$,
+where $\epsilon_a$ and $\eta_a$ are the values computed in the constructor.
+\end{theorem}
+
+\begin{proof}
+Let $q$ and $p$ be the float probabilities used by the sampler; \texttt{sample\_bernoulli\_float} draws each exactly.
+The channel is: output $x$ with probability $qp$, $\lnot x$ with probability $q(1-p)$, $\bot$ with probability $1 - q$.
+Likelihood ratios are $p/(1-p)$, its inverse, and 1, so the max divergence is $\ln(p/(1-p))$, bounded above by
+dividing $p$ by a downward-rounded $1 - p$ and taking an upward-rounded logarithm.
+The total variation is $qp - q(1-p) = q(2p - 1)$, bounded above by upward-rounded products and differences.
+With $p = e^\epsilon/(1+e^\epsilon)$ and $q = \eta/\tanh(\epsilon/2)$ in exact arithmetic these are $\epsilon$ and $\eta$,
+and the channel is the dominating channel $Q^\star_{\epsilon,\eta}$ of Ghazi \& Issa (eq. 28); the map reports the parameters of the
+channel actually sampled, so float rounding of $p$ and $q$ is accounted for.
+\texttt{tighten} for \texttt{MaxDivergence} preserves validity. Distance 0 gives $(0, 0)$.
+\end{proof}
+\end{document}

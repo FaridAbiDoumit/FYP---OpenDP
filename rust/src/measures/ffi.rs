@@ -14,7 +14,7 @@ use crate::{
         any::AnyMeasure,
         util::{self, into_c_char_p},
     },
-    measures::{Approximate, MaxDivergence, ZeroConcentratedDivergence},
+    measures::{Approximate, MaxDivergence, WithTV, ZeroConcentratedDivergence},
     traits::ProductOrd,
 };
 
@@ -268,6 +268,49 @@ pub extern "C" fn opendp_measures___approximate_divergence_get_inner_measure(
             ]
         )],
         (privacy_measure)
+    )
+    .into()
+}
+
+#[bootstrap(
+    rust_path = "measures/struct.WithTV",
+    generics(M(suppress)),
+    arguments(measure(c_type = "AnyMeasure *", rust_type = b"null")),
+    returns(c_type = "FfiResult<AnyMeasure *>")
+)]
+/// Privacy measure that augments an inner privacy measure PM with the total variation of the mechanism.
+///
+/// In the following definition, $d$ corresponds to $(d', \eta)$ when also quantified over all adjacent datasets,
+/// where $d'$ is the distance under PM and $\eta$ bounds the total variation distance.
+/// With PM = `approximate(max_divergence())` this is $(\epsilon, \delta)$-DP with $\eta$-TV.
+///
+/// # Arguments
+/// * `measure` - inner privacy measure: MaxDivergence, Approximate<MaxDivergence> or ZeroConcentratedDivergence
+///
+/// # Proof Definition
+///
+/// For any two distributions $Y, Y'$ and 2-tuple $d = (d', \eta)$,
+/// $Y, Y'$ are $d$-close under the with-TV PM measure whenever
+/// $Y, Y'$ are $d'$-close under PM and
+/// $d_{TV}(Y, Y') = \sup_{S} \Pr[Y \in S] - \Pr[Y' \in S] \le \eta$.
+fn with_tv<M: Measure>(measure: M) -> WithTV<M> {
+    WithTV(measure)
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn opendp_measures__with_tv(measure: *const AnyMeasure) -> FfiResult<*mut AnyMeasure> {
+    fn monomorphize<MO: 'static + Measure>(measure: &AnyMeasure) -> Fallible<AnyMeasure> {
+        let measure = measure.downcast_ref::<MO>()?.clone();
+        Ok(AnyMeasure::new(with_tv(measure)))
+    }
+
+    let measure = try_as_ref!(measure);
+    let MO = measure.type_.clone();
+
+    dispatch!(
+        monomorphize,
+        [(MO, [MaxDivergence, Approximate<MaxDivergence>, ZeroConcentratedDivergence])],
+        (measure)
     )
     .into()
 }

@@ -1,0 +1,79 @@
+\documentclass{article}
+\input{../../lib.sty}
+
+\title{\texttt{TVComposition}: the TV-aware accountant}
+\author{OpenDP TV extension}
+\date{}
+
+\begin{document}
+\maketitle
+
+\contrib
+Proves that \texttt{TVComposition::new} followed by \texttt{TVComposition::delta} in \texttt{accountant.rs}
+returns an upper bound on the privacy profile of the composition of $(\epsilon_i, \delta_i, \eta_i)$ mechanisms.
+
+\section{Setting}
+A mechanism is $(\epsilon, \delta)$-DP with $\eta$-TV when its tradeoff curve $f$ satisfies
+$t + e^\epsilon f(t) \ge 1 - \delta$, $e^\epsilon t + f(t) \ge 1 - \delta$ and $t + f(t) \ge 1 - \eta$ \cite[Corollary 1]{ghazi2024tv}.
+The \emph{dominating mechanism} $(P_0, P_1)$ on five outcomes (\cite[eq. 43-44]{ghazi2024tv}) attains this region with equality.
+Its privacy loss $L = \ln(P_0/P_1)$ under $P_0$ is $+\infty$ with probability $\delta$ and otherwise
+$+\epsilon, 0, -\epsilon$ with probabilities $p_+ = \beta/(1 + e^{-\epsilon})$, $p_0 = 1 - \beta$, $p_- = \beta e^{-\epsilon}/(1 + e^{-\epsilon})$,
+where $\beta = 1 - \alpha = (\eta - \delta)/((1 - \delta)\tanh(\epsilon/2))$.
+
+\section{Preconditions}
+Each input triple passes \texttt{check\_triple}: $\epsilon \ge 0$ and $0 \le \delta \le \eta \le 1$. An $\eta$ above
+$\delta + (1 - \delta)\tanh(\epsilon/2)$ is clamped, which is sound since $(\epsilon, \delta)$-DP alone implies that bound
+(see the proof of \texttt{TVInnerMeasure} for \texttt{Approximate<MaxDivergence>}).
+$\epsilon = \infty$ is replaced by $(0, \eta, \eta)$, the same region, and $\epsilon = 0$ forces $\eta = \delta$.
+
+\section{Postcondition}
+\begin{theorem}
+For mechanisms $M_1, \dots, M_k$ where $M_i$ is $(\epsilon_i, \delta_i)$-DP with $\eta_i$-TV,
+possibly chosen adaptively with parameters fixed in advance,
+and any $\epsilon' \ge 0$, the composition is $(\epsilon', \texttt{delta}(\epsilon'))$-DP.
+\end{theorem}
+
+\begin{proof}
+\textbf{Step 1: domination.}
+Each $M_i$ can be simulated from the dominating mechanism of its triple by Blackwell's theorem, since its tradeoff curve
+lies above the dominating curve. Following the converse of \cite[Theorem 3.5]{kairouz2015composition}, the (adaptive)
+composition of the $M_i$ is a post-processing of the product of the dominating mechanisms
+\cite[Theorem 2]{ghazi2024tv}. So it suffices to bound the profile of that product.
+
+\textbf{Step 2: rounding epsilons up.}
+\texttt{choose\_grid} returns $g$ and integers $n_i$ with $n_i g \ge \epsilon_i$ in exact arithmetic
+(checked with \texttt{RBig}, increasing $g$ by one ulp until it holds).
+The region of $(n_i g, \delta_i, \eta_i)$ contains that of $(\epsilon_i, \delta_i, \eta_i)$: every constraint is weaker,
+and $\eta_i$ stays below its maximum because that maximum increases with $\epsilon$.
+So each $M_i$ is also $(n_i g, \delta_i, \eta_i)$ and Step 1 applies to the rounded triples.
+
+\textbf{Step 3: the profile of the product.}
+For a pair $(P_0, P_1)$, $\delta(\epsilon') = \sup_S P_0(S) - e^{\epsilon'} P_1(S) = \sum_s (P_0(s) - e^{\epsilon'} P_1(s))_+$.
+Split product outcomes by whether some coordinate has loss $+\infty$ (then $P_1 = 0$), some coordinate has loss $-\infty$
+(then $P_0 = 0$), or neither. The first set has $P_0$-mass $1 - \prod_i(1 - \delta_i)$. On the third set, both $P_0$ and $P_1$
+factor as $\prod_i(1 - \delta_i)$ times the normalized finite parts, and $P_1 = P_0 e^{-L}$, so
+\[
+\delta(\epsilon') = 1 - \prod_i (1 - \delta_i) + \prod_i (1 - \delta_i) \sum_{J : gJ > \epsilon'} Q(J)\,(1 - e^{\epsilon' - gJ}),
+\]
+where $Q$ is the law of $J = \sum_i n_i X_i$ with independent $X_i \in \{+1, 0, -1\}$ distributed as $(p_+, p_0, p_-)$ of the rounded triple.
+
+\textbf{Step 4: upward rounding.}
+\texttt{dominating\_probs\_up} returns upper bounds $\bar p_+, \bar p_0, \bar p_-$
+(upward-rounded numerators over downward-rounded denominators, with $\tanh$ bounded below for the upper bound on $\beta$
+and above for the lower bound on $\beta$).
+The sum above is a polynomial with non-negative coefficients in the step probabilities, hence non-decreasing in each of them,
+so replacing them by upper bounds yields an upper bound, even though the $\bar p$ need not sum to one.
+The convolution is computed in log space. \texttt{log\_add\_exp\_up} returns an upper bound on $\ln(e^a + e^b)$
+because it rounds the gap, the exponential and $\ln(1 + \cdot)$ up, and every entry is built only from such upper bounds and upward-rounded additions.
+Each weight $1 - e^{\epsilon' - gJ}$ is bounded above using a downward-rounded $gJ$ and a downward-rounded $\mathrm{expm1}$.
+Terms are included whenever the upward-rounded $gJ$ exceeds $\epsilon'$, which can only add non-negative terms.
+$1 - \prod_i(1 - \delta_i)$ is bounded above using a downward-rounded $\sum_i \ln(1 - \delta_i)$, and the factor $\prod_i(1 - \delta_i)$ is bounded above using an upward-rounded sum.
+All additions and multiplications of these non-negative upper bounds are rounded up, so \texttt{delta} returns an upper bound.
+\end{proof}
+
+\paragraph{Exactness.} When every $\epsilon_i$ is a multiple of $g$, Step 3 is an equality for the product of
+dominating mechanisms, which is tight by \cite[Theorem 2]{ghazi2024tv}. The paper's eq. (5) is never evaluated: it overflows and cancels.
+
+\bibliographystyle{alpha}
+\bibliography{tv}
+\end{document}

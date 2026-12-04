@@ -30,13 +30,17 @@ fn test_make_noise_intexpfamily() -> Fallible<()> {
     );
 
     assert!(
-        IntExpFamily::<1> { scale: 1.0 }
-            .make_noise(space.clone())
+        MakeNoise::<_, _, crate::measures::MaxDivergence>::make_noise(
+            IntExpFamily::<1> { scale: 1.0 },
+            space.clone()
+        )
             .is_ok()
     );
     assert!(
-        IntExpFamily::<1> { scale: f64::NAN }
-            .make_noise(space.clone())
+        MakeNoise::<_, _, crate::measures::MaxDivergence>::make_noise(
+            IntExpFamily::<1> { scale: f64::NAN },
+            space.clone()
+        )
             .is_err()
     );
 

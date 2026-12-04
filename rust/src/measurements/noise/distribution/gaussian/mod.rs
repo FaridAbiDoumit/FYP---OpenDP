@@ -5,7 +5,7 @@ use crate::{
     core::{Domain, Measure, Measurement, Metric, MetricSpace, PrivacyMap},
     error::Fallible,
     measurements::{MakeNoise, NoiseDomain, NoisePrivacyMap, ZExpFamily, noise::nature::Nature},
-    measures::ZeroConcentratedDivergence,
+    measures::{WithTV, ZeroConcentratedDivergence},
     metrics::L2Distance,
     traits::InfCast,
 };
@@ -100,6 +100,26 @@ impl NoisePrivacyMap<L2Distance<RBig>, ZeroConcentratedDivergence> for ZExpFamil
             }
 
             f64::inf_cast((d_in / scale.clone()).pow(2) / rbig!(2))
+        }))
+    }
+}
+
+#[proven(
+    proof_path = "measurements/noise/distribution/gaussian/NoisePrivacyMap_WithTV_for_ZExpFamily2.tex"
+)]
+impl NoisePrivacyMap<L2Distance<RBig>, WithTV<ZeroConcentratedDivergence>> for ZExpFamily<2> {
+    fn noise_privacy_map(
+        &self,
+        input_metric: &L2Distance<RBig>,
+        _output_measure: &WithTV<ZeroConcentratedDivergence>,
+    ) -> Fallible<PrivacyMap<L2Distance<RBig>, WithTV<ZeroConcentratedDivergence>>> {
+        // the discrete Gaussian's KL divergence is at most rho (CKS20), so the TV bound
+        // follows from Pinsker and Bretagnolle-Huber; see TVInnerMeasure for zCDP
+        let rho_map = self.noise_privacy_map(input_metric, &ZeroConcentratedDivergence)?;
+        Ok(PrivacyMap::new_fallible(move |d_in: &RBig| {
+            let rho = rho_map.eval(d_in)?;
+            let eta = if rho == 0.0 { 0.0 } else { 1.0 };
+            <ZeroConcentratedDivergence as crate::combinators::TVInnerMeasure>::tighten(rho, eta)
         }))
     }
 }

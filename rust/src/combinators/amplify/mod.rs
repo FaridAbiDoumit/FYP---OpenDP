@@ -1,9 +1,11 @@
+use opendp_derive::proven;
 #[cfg(feature = "ffi")]
 mod ffi;
 
 use crate::core::{Measure, PrivacyMap};
 use crate::error::Fallible;
-use crate::measures::{Approximate, MaxDivergence};
+use crate::combinators::{TVTripleMeasure, check_triple};
+use crate::measures::{Approximate, MaxDivergence, WithTV};
 use crate::metrics::ChangeOneDistance;
 use crate::traits::{ExactIntCast, InfDiv, InfExpM1, InfLn1P, InfMul};
 
@@ -143,6 +145,85 @@ impl AmplifyWithoutReplacement for Approximate<MaxDivergence> {
         Ok(PrivacyMap::new_fallible(move |d_in: &u32| {
             group_privacy_approx(adjacent_loss, *d_in)
         }))
+    }
+}
+
+/// Amplify an adjacent (epsilon, delta, eta) guarantee by Proposition 1 of Ghazi & Issa:
+/// (ln(1 + p (e^eps - 1)), p delta, p eta), with p = sample_size / population_size.
+///
+/// Tight in all three parameters at once, for uniform sampling of a fixed-size
+/// subset without replacement under substitution adjacency. Not proven for Poisson sampling.
+fn amplify_triple(
+    (epsilon, delta, eta): (f64, f64, f64),
+    sampling_rate: f64,
+) -> Fallible<(f64, f64, f64)> {
+    let (epsilon, delta, eta) = check_triple(epsilon, delta, eta)?;
+    if sampling_rate == 1.0 {
+        return Ok((epsilon, delta, eta));
+    }
+    let delta = if delta == 0.0 { 0.0 } else { delta.inf_mul(&sampling_rate)?.min(1.0) };
+    // the eta rule holds for any mechanism: eta-TV is (0, eta)-DP
+    let eta = if eta == 0.0 { 0.0 } else { eta.inf_mul(&sampling_rate)?.min(1.0) };
+    check_triple(amplify_epsilon(epsilon, sampling_rate)?, delta, eta.max(delta))
+}
+
+/// Extend an adjacent (epsilon, delta, eta) guarantee to `group_size` substitutions:
+/// group privacy for (epsilon, delta), and d * eta by the triangle inequality for TV.
+fn group_privacy_tv(
+    (epsilon, delta, eta): (f64, f64, f64),
+    group_size: u32,
+) -> Fallible<(f64, f64, f64)> {
+    if group_size == 0 {
+        return Ok((0.0, 0.0, 0.0));
+    }
+    let (epsilon_g, delta_g) = group_privacy_approx((epsilon, delta), group_size)?;
+    let eta_g = if group_size == 1 {
+        eta
+    } else {
+        eta.inf_mul(&f64::exact_int_cast(group_size)?)?.min(1.0)
+    };
+    // eta-TV implies (0, eta)-DP, so delta never needs to exceed eta
+    let delta_g = delta_g.min(eta_g);
+    check_triple(epsilon_g, delta_g, eta_g)
+}
+
+fn amplify_tv_map<MO: 'static + TVTripleMeasure>(
+    privacy_map: PrivacyMap<ChangeOneDistance, WithTV<MO>>,
+    population_size: usize,
+    sample_size: usize,
+) -> Fallible<PrivacyMap<ChangeOneDistance, WithTV<MO>>> {
+    let sampling_rate =
+        f64::exact_int_cast(sample_size)?.inf_div(&f64::exact_int_cast(population_size)?)?;
+    let (d_out, eta) = privacy_map.eval(&1)?;
+    let (epsilon, delta) = MO::epsilon_delta(&d_out);
+    let adjacent = amplify_triple((epsilon, delta, eta), sampling_rate)?;
+    Ok(PrivacyMap::new_fallible(move |d_in: &u32| {
+        let (epsilon, delta, eta) = group_privacy_tv(adjacent, *d_in)?;
+        MO::tighten(MO::from_epsilon_delta(epsilon, delta)?, eta)
+    }))
+}
+
+#[proven(proof_path = "combinators/amplify/AmplifyWithoutReplacement_for_WithTV.tex")]
+impl AmplifyWithoutReplacement for WithTV<MaxDivergence> {
+    fn amplify_map(
+        &self,
+        privacy_map: PrivacyMap<ChangeOneDistance, Self>,
+        population_size: usize,
+        sample_size: usize,
+    ) -> Fallible<PrivacyMap<ChangeOneDistance, Self>> {
+        amplify_tv_map(privacy_map, population_size, sample_size)
+    }
+}
+
+#[proven(proof_path = "combinators/amplify/AmplifyWithoutReplacement_for_WithTV.tex")]
+impl AmplifyWithoutReplacement for WithTV<Approximate<MaxDivergence>> {
+    fn amplify_map(
+        &self,
+        privacy_map: PrivacyMap<ChangeOneDistance, Self>,
+        population_size: usize,
+        sample_size: usize,
+    ) -> Fallible<PrivacyMap<ChangeOneDistance, Self>> {
+        amplify_tv_map(privacy_map, population_size, sample_size)
     }
 }
 

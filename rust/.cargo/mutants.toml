@@ -1,0 +1,10 @@
+# cargo-mutants configuration for the TV-aware accounting code.
+#   cargo install cargo-mutants
+#   cd rust && cargo mutants --features untrusted -- --lib tv
+examine_globs = [
+    "src/combinators/tv/*.rs",
+    "src/combinators/amplify/mod.rs",
+    "src/measurements/tv_local/*.rs",
+    "src/measurements/staircase/*.rs",
+]
+exclude_globs = ["**/ffi.rs", "**/test.rs"]

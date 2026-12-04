@@ -1,0 +1,47 @@
+\documentclass{article}
+\input{../../lib.sty}
+
+\title{\texttt{TVInnerMeasure for MaxDivergence}}
+\author{OpenDP TV extension}
+\date{}
+
+\begin{document}
+\maketitle
+
+\contrib
+Proves soundness of \texttt{TVInnerMeasure::tighten} for \texttt{MaxDivergence} in \texttt{mod.rs}.
+
+\section{Hoare Triple}
+\subsection*{Precondition}
+\texttt{epsilon} is a valid \texttt{MaxDivergence} distance between distributions $Y, Y'$, and $d_{TV}(Y, Y') \le \texttt{eta}$.
+
+\subsection*{Pseudocode}
+\begin{lstlisting}[language=Python]
+def tighten(epsilon, eta):
+    eta = check_eta(eta)            # error on nan or negative; min(eta, 1)
+    if epsilon is nan or epsilon < 0: raise
+    return epsilon, min(eta, tanh_half_up(epsilon))
+\end{lstlisting}
+
+\subsection*{Postcondition}
+\begin{theorem}
+Returns \texttt{Err} when \texttt{eta} is invalid, otherwise \texttt{(epsilon, eta')} where \texttt{epsilon} is unchanged and
+$d_{TV}(Y, Y') \le \texttt{eta'}$.
+\end{theorem}
+
+\begin{proof}
+Every total variation is at most one, so clamping to one preserves the bound.
+If $Y, Y'$ are $\epsilon$-close under the max divergence, then for every event $S$,
+$\Pr[Y \in S] \le e^\epsilon \Pr[Y' \in S]$ and $\Pr[Y' \in S^c] \le e^\epsilon \Pr[Y \in S^c]$.
+Writing $a = \Pr[Y \in S]$, $b = \Pr[Y' \in S]$, maximizing $a - b$ subject to $a \le e^\epsilon b$ and
+$1 - b \le e^\epsilon (1 - a)$ gives $a - b \le (e^\epsilon - 1)/(e^\epsilon + 1) = \tanh(\epsilon/2)$
+(\cite[Remark 1]{ghazi2024tv} with $\delta = 0$).
+\texttt{tanh\_half\_up} returns an upper bound of $\tanh(\epsilon/2)$:
+it divides an upward-rounded $e^\epsilon - 1$ by a downward-rounded $e^\epsilon + 1$ with upward-rounded division,
+and returns 1 for $\epsilon > 40$.
+Hence the minimum of two upper bounds is an upper bound.
+\end{proof}
+
+\bibliographystyle{alpha}
+\bibliography{tv}
+\end{document}

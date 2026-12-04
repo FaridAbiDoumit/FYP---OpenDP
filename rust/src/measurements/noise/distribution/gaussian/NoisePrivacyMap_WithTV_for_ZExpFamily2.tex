@@ -1,0 +1,32 @@
+\documentclass{article}
+\input{../../../../lib.sty}
+
+\title{\texttt{NoisePrivacyMap<L2Distance<RBig>, WithTV<ZeroConcentratedDivergence>> for ZExpFamily<2>}}
+\author{OpenDP TV extension}
+\date{}
+
+\begin{document}
+\maketitle
+
+\contrib
+Proves the total-variation map of the discrete Gaussian mechanism in \texttt{mod.rs}.
+
+\subsection*{Postcondition}
+\begin{theorem}
+For integer vectors $x, x'$ with $\|x - x'\|_2 \le d_{in}$, the map returns $(\rho, \eta)$ where $\rho$ is the existing
+zCDP map and $d_{TV}(x + Z, x' + Z) \le \eta = \min(1, \sqrt{\rho/2}, \sqrt{1 - e^{-\rho}})$ (rounded up).
+\end{theorem}
+
+\begin{proof}
+The existing map is proven to return $\rho$ such that the outputs are $\rho$-zCDP close, using that the multivariate discrete
+Gaussian's R\'enyi divergences are at most those of the continuous one \cite{canonne2020discrete}. Hence $\mathrm{KL} \le \rho$,
+and the bound follows from the proof of \texttt{TVInnerMeasure} for \texttt{ZeroConcentratedDivergence} (Pinsker and Bretagnolle-Huber).
+
+The continuous formula $2\Phi(d/2\sigma) - 1$ is not used: for the discrete Gaussian at an odd shift the true TV exceeds it
+(for $\sigma = 1, d = 1$: $P(X = 0) > 2\Phi(1/2) - 1$), and its validity for vectors on the lattice is not proven.
+The bound here is looser by a constant factor for small $\rho$, but sound for every input domain.
+\end{proof}
+
+\bibliographystyle{alpha}
+\bibliography{../../../../combinators/tv/tv}
+\end{document}

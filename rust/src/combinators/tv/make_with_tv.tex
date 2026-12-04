@@ -1,0 +1,67 @@
+\documentclass{article}
+\input{../../lib.sty}
+
+\title{\texttt{make\_with\_tv}, \texttt{make\_drop\_tv}, \texttt{make\_tv\_to\_profile}, \texttt{make\_tv\_composition}, \texttt{make\_erasure}}
+\author{OpenDP TV extension}
+\date{}
+
+\begin{document}
+\maketitle
+
+\contrib
+Proves the privacy guarantees of the TV combinators in \texttt{mod.rs}.
+
+\section{\texttt{make\_with\_tv(measurement, tv\_map)}}
+\subsection*{Caller-verified precondition}
+For every $d_{in}$ and every pair of $d_{in}$-close inputs $x, x'$,
+$d_{TV}(M(x), M(x')) \le \texttt{tv\_map}(d_{in})$. This is why the FFI constructor requires \texttt{honest-but-curious}.
+\begin{theorem}
+The output measurement has the same function, and its map returns a valid \texttt{WithTV<MO>} distance.
+\end{theorem}
+\begin{proof}
+By the precondition on \texttt{measurement}, \texttt{privacy\_map(d\_in)} is a valid \texttt{MO} distance, and by the
+caller-verified precondition \texttt{tv\_map(d\_in)} bounds the TV. \texttt{TVInnerMeasure::tighten} returns a pair that
+is still valid by its proof. By the definition of \texttt{WithTV}, the pair is a valid distance.
+\end{proof}
+
+\section{\texttt{make\_drop\_tv(measurement)}}
+\begin{proof}
+Closeness under \texttt{WithTV<MO>} at $(d', \eta)$ includes $d'$-closeness under \texttt{MO}, so returning the first component is valid.
+\end{proof}
+
+\section{\texttt{make\_tv\_to\_profile(measurement)}}
+\begin{theorem}
+For every $\epsilon' \ge 0$, the returned profile at $\epsilon'$ is at least $\sup_S \Pr[Y \in S] - e^{\epsilon'}\Pr[Y' \in S]$.
+\end{theorem}
+\begin{proof}
+The pair $(Y, Y')$ has a tradeoff curve above that of the $(\epsilon, \delta, \eta)$ region, which the dominating mechanism
+attains. By Blackwell's theorem the pair is a post-processing of it, so its profile is at most the
+dominating mechanism's profile: the $k = 1$ case of Step 3 in the proof of \texttt{TVComposition},
+$\delta + (1 - \delta)p_+(1 - e^{\epsilon' - \epsilon})$ for $\epsilon' < \epsilon$ and $\delta$ otherwise.
+Equivalently, it is the maximum over the region's vertices $(\beta_I, \beta_{II})$ of $1 - \beta_I - e^{\epsilon'}\beta_{II}$.
+\texttt{region\_delta} bounds $p_+$ and the weight above and rounds the products and the sum up.
+Taking the minimum with $\eta$ is valid since $\delta(\epsilon') \le \delta(0) = d_{TV} \le \eta$.
+\end{proof}
+
+\section{\texttt{make\_tv\_composition(measurements)}}
+\begin{proof}
+The function is that of \texttt{make\_composition}, so outputs are released sequentially. Each measurement's map gives an
+$(\epsilon_i, \delta_i, \eta_i)$ triple at $d_{in}$, fixed before any release, and the profile is \texttt{TVComposition::delta}
+on these triples, an upper bound by the proof of \texttt{TVComposition}.
+\end{proof}
+
+\section{\texttt{make\_erasure(measurement, alpha)}}
+\begin{proof}
+\texttt{sample\_bernoulli\_float} draws exactly Bernoulli($\alpha$) for the float $\alpha$. The output distribution is
+$Y_\alpha = \alpha\,\mathbb{1}_{\bot} + (1 - \alpha) Y$. For any event $S$, writing $S_0 = S \setminus \{\bot\}$,
+\[
+\Pr[Y_\alpha \in S] - e^\epsilon \Pr[Y'_\alpha \in S] = (1 - \alpha)(\Pr[Y \in S_0] - e^\epsilon\Pr[Y' \in S_0]) + \alpha(1 - e^\epsilon)\mathbb{1}[\bot \in S]
+\le (1 - \alpha)\delta,
+\]
+and the same computation with $\epsilon = 0$ gives $d_{TV}(Y_\alpha, Y'_\alpha) \le (1 - \alpha)\eta$. Likelihood ratios are unchanged,
+so $\epsilon$ is preserved. The implementation multiplies by an upward-rounded $1 - \alpha$ and applies \texttt{tighten}.
+\end{proof}
+
+\bibliographystyle{alpha}
+\bibliography{tv}
+\end{document}

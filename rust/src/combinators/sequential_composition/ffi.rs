@@ -2,7 +2,7 @@ use crate::{
     combinators::Composability,
     error::Fallible,
     ffi::any::{AnyMeasure, AnyObject, Downcast},
-    measures::{Approximate, MaxDivergence, RenyiDivergence, ZeroConcentratedDivergence},
+    measures::{Approximate, MaxDivergence, RenyiDivergence, WithTV, ZeroConcentratedDivergence},
 };
 
 use super::{Adaptivity, CompositionMeasure};
@@ -19,7 +19,7 @@ impl CompositionMeasure for AnyMeasure {
             self_.downcast_ref::<M>()?.composability(adaptivity)
         }
         dispatch!(monomorphize, [
-            (self.type_, [MaxDivergence, Approximate<MaxDivergence>, ZeroConcentratedDivergence, Approximate<ZeroConcentratedDivergence>, RenyiDivergence])
+            (self.type_, [MaxDivergence, Approximate<MaxDivergence>, ZeroConcentratedDivergence, Approximate<ZeroConcentratedDivergence>, RenyiDivergence, WithTV<MaxDivergence>, WithTV<Approximate<MaxDivergence>>])
         ], (self, adaptivity))
     }
     fn compose(&self, d_i: Vec<Self::Distance>) -> Fallible<Self::Distance> {
@@ -40,7 +40,7 @@ impl CompositionMeasure for AnyMeasure {
                 .map(AnyObject::new)
         }
         dispatch!(monomorphize, [
-            (self.type_, [MaxDivergence, Approximate<MaxDivergence>, ZeroConcentratedDivergence, Approximate<ZeroConcentratedDivergence>, RenyiDivergence])
+            (self.type_, [MaxDivergence, Approximate<MaxDivergence>, ZeroConcentratedDivergence, Approximate<ZeroConcentratedDivergence>, RenyiDivergence, WithTV<MaxDivergence>, WithTV<Approximate<MaxDivergence>>])
         ], (self, d_i))
     }
 }

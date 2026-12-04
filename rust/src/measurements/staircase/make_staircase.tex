@@ -1,0 +1,42 @@
+\documentclass{article}
+\input{../../lib.sty}
+
+\title{\texttt{make\_staircase}}
+\author{OpenDP TV extension}
+\date{}
+
+\begin{document}
+\maketitle
+
+\contrib
+Proves the privacy map of \texttt{make\_staircase} in \texttt{mod.rs}, \emph{assuming idealized (real) arithmetic},
+which is why the constructor requires the \texttt{idealized-numerics} feature.
+
+\subsection*{Sampler}
+With $b = e^{-\epsilon}$, the sampler draws a fair sign, $G$ with $P(G = i) = (1 - b)b^i$ (count of successes of
+Bernoulli($b$) before the first failure), $B$ with $P(B = 1) = (1-\gamma)b/(\gamma + (1-\gamma)b)$ and $U$ uniform on $[0, 1)$,
+and returns $\pm\Delta(G + \gamma U)$ if $B = 0$ and $\pm\Delta(G + \gamma + (1-\gamma)U)$ otherwise.
+Given $G = i$, the mass of $[i, i + \gamma)$ is $(1-b)b^i\gamma/(2(\gamma + (1-\gamma)b)) = a b^i \gamma$ per side, and of $[i + \gamma, i + 1)$
+is $a b^{i+1}(1 - \gamma)$, with $a = (1 - b)/(2(\gamma + b(1 - \gamma)))$: this is the staircase density of
+\cite{geng2015staircase} (unit $\Delta$ shown).
+
+\begin{theorem}
+For inputs with $|x - x'| \le d_{in}$, the outputs are $\epsilon\lceil d_{in}/\Delta\rceil$-close under the max divergence and
+$d_{TV} \le P(|X| < d_{in}/2)$.
+\end{theorem}
+
+\begin{proof}
+The density $f$ satisfies $f(y)/f(y') \le e^{\epsilon}$ whenever $|y - y'| \le \Delta$, since the step index changes by at most one;
+group privacy gives $\epsilon\lceil d_{in}/\Delta\rceil$.
+$f$ is symmetric and non-increasing in $|y|$, so for a shift $s > 0$, $f(y) \ge f(y - s)$ exactly when $y < s/2$, and
+$d_{TV} = P(X < s/2) - P(X < -s/2) = P(|X| < s/2)$, which is non-decreasing in $s$, so $s \le d_{in}$ suffices.
+With $s/(2\Delta) = i + r$, $P(|X| < s/2) = 1 - b^i + 2ab^i(\min(r, \gamma) + b\max(0, r - \gamma))$.
+At $s = \Delta$ this is Ghazi \& Issa's App.~F1 formula, whose second case holds for $\gamma \in [1/2, 1]$
+(the paper states $[1/2, \infty)$, but $\gamma > 1$ is not a different mechanism).
+Since the computation is in floats, the value is multiplied by $1 + 10^{-12}$; this is a heuristic margin under idealized numerics,
+not a directed-rounding guarantee.
+\end{proof}
+
+\bibliographystyle{alpha}
+\bibliography{../../combinators/tv/tv}
+\end{document}

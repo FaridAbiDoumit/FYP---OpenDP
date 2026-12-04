@@ -1,0 +1,44 @@
+\documentclass{article}
+\input{../../lib.sty}
+
+\title{\texttt{CompositionMeasure for WithTV<MaxDivergence>} and \texttt{WithTV<Approximate<MaxDivergence>>}}
+\author{OpenDP TV extension}
+\date{}
+
+\begin{document}
+\maketitle
+
+\contrib
+Proves soundness of \texttt{CompositionMeasure} for the two \texttt{WithTV} measures in \texttt{mod.rs}.
+
+\subsection*{Pseudocode}
+\begin{lstlisting}[language=Python]
+def composability(adaptivity):
+    if adaptivity in (NonAdaptive, Adaptive): return Sequential
+    raise "fully adaptive composition is not supported"
+
+def compose(d_mids):  # d_mids = [(d_i, eta_i)], d_i = eps_i or (eps_i, delta_i)
+    eps = inf_sum(eps_i); delta = min(inf_sum(delta_i), 1)
+    eta = TVComposition(triples).tv()
+    return tighten(from_epsilon_delta(eps, delta), eta)
+\end{lstlisting}
+
+\subsection*{Postcondition}
+\begin{theorem}
+\texttt{composability} returns \texttt{Ok(out)} only if the composition of mechanisms with distances \texttt{d\_mids}
+is bounded above by \texttt{compose(d\_mids)} under that adaptivity and \texttt{out}-composability.
+\end{theorem}
+
+\begin{proof}
+Under sequential composition with parameters fixed in advance (non-adaptive or adaptive),
+basic composition \cite{kairouz2015composition} bounds the $(\epsilon, \delta)$ part by the upward-rounded sums,
+and \texttt{TVComposition::tv} bounds the composed total variation $\delta(0)$ by the proof of \texttt{TVComposition},
+which covers adaptive choice of the mechanisms \cite[Theorem 2]{ghazi2024tv}.
+For \texttt{WithTV<MaxDivergence>} every $\delta_i = 0$, so the sum is zero and \texttt{from\_epsilon\_delta} succeeds.
+\texttt{tighten} preserves validity by its own proof.
+Fully adaptive composition (privacy filters, odometers) is rejected, so no claim is made there.
+\end{proof}
+
+\bibliographystyle{alpha}
+\bibliography{tv}
+\end{document}

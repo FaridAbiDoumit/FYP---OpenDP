@@ -78,3 +78,20 @@ build_extern_accuracy!(
     opendp_accuracy__accuracy_to_discrete_gaussian_scale,
     accuracy_to_discrete_gaussian_scale
 );
+
+#[unsafe(no_mangle)]
+pub extern "C" fn opendp_accuracy__ldp_kl_contraction(
+    epsilon: f64,
+    eta: f64,
+) -> FfiResult<*mut AnyObject> {
+    ldp_kl_contraction(epsilon, eta).map(AnyObject::new).into()
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn opendp_accuracy__ldp_chi2_bound(
+    epsilon: f64,
+    eta: f64,
+    tv_in: f64,
+) -> FfiResult<*mut AnyObject> {
+    ldp_chi2_bound(epsilon, eta, tv_in).map(AnyObject::new).into()
+}

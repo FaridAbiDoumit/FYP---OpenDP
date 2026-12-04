@@ -153,6 +153,18 @@ pub extern "C" fn opendp_data__slice_as_object(
             .ok_or_else(|| err!(FFI, "Attempted to follow a null pointer to create a tuple"))?;
         Ok(AnyObject::new(tuple))
     }
+    /// ((f64, f64), f64), the distance of WithTV<Approximate<MaxDivergence>>, passed as three f64 pointers.
+    fn raw_to_nested_f64_tuple(raw: &FfiSlice) -> Fallible<AnyObject> {
+        if raw.len != 3 {
+            return fallible!(FFI, "Expected a slice length of three, found length of {}", raw.len);
+        }
+        let slice = unsafe { slice::from_raw_parts(raw.ptr as *const *const f64, 3) };
+        let new_err = || err!(FFI, "Tuple contains null pointer");
+        let a = *as_ref(slice[0]).ok_or_else(new_err)?;
+        let b = *as_ref(slice[1]).ok_or_else(new_err)?;
+        let c = *as_ref(slice[2]).ok_or_else(new_err)?;
+        Ok(AnyObject::new(((a, b), c)))
+    }
     fn raw_to_tuple3_l0Pinf_distance<T: 'static + Clone>(
         raw: &FfiSlice,
     ) -> Fallible<AnyObject> {
@@ -382,6 +394,9 @@ pub extern "C" fn opendp_data__slice_as_object(
                 2 => {
                     if types == vec![Type::of::<f64>(), Type::of::<ExtrinsicObject>()] {
                         return raw_to_tuple2::<f64, AnyObject>(raw).into();
+                    }
+                    if types == vec![Type::of::<(f64, f64)>(), Type::of::<f64>()] {
+                        return raw_to_nested_f64_tuple(raw).into();
                     }
                     dispatch!(raw_to_tuple2, [(types[0], @primitives), (types[1], @primitives)], (raw))
                 },
@@ -791,6 +806,17 @@ pub extern "C" fn opendp_data__object_as_slice(obj: *const AnyObject) -> FfiResu
         Ok(FfiSlice::new(ptr, len))
     }
 
+    fn nested_f64_tuple_to_raw(obj: &AnyObject) -> Fallible<FfiSlice> {
+        let ((a, b), c): &((f64, f64), f64) = obj.downcast_ref()?;
+        Ok(FfiSlice::new(
+            util::into_raw([
+                a as *const f64 as *const c_void,
+                b as *const f64 as *const c_void,
+                c as *const f64 as *const c_void,
+            ]) as *mut c_void,
+            3,
+        ))
+    }
     fn tuple_curve_f64_to_raw(obj: &AnyObject) -> Fallible<FfiSlice> {
         let (curve, delta) = obj.downcast_ref::<(PrivacyProfile, f64)>()?;
 
@@ -856,6 +882,9 @@ pub extern "C" fn opendp_data__object_as_slice(obj: *const AnyObject) -> FfiResu
                     }
                     if types == vec![Type::of::<f64>(), Type::of::<ExtrinsicObject>()] {
                         return tuple2_to_raw::<f64, AnyObject>(obj).into();
+                    }
+                    if types == vec![Type::of::<(f64, f64)>(), Type::of::<f64>()] {
+                        return nested_f64_tuple_to_raw(obj).into();
                     }
                     dispatch!(tuple2_to_raw, [(types[0], @primitives_plus), (types[1], @primitives_plus)], (obj))
                 },
@@ -1139,9 +1168,10 @@ impl ProductOrd for AnyObject {
             return monomorphize::<Bounds>(self, other)
         }
 
-        // type list is explicit because (f32, f32), (f64, f64) are not in @numbers
+        // type list is explicit because (f32, f32), (f64, f64) are not in @numbers.
+        // ((f64, f64), f64) is the distance of WithTV<Approximate<MaxDivergence>>.
         dispatch!(monomorphize, [(type_arg, [
-            u8, u16, u32, u64, u128, i8, i16, i32, i64, i128, usize, f32, f64, (f32, f32), (f64, f64), ExtrinsicObject
+            u8, u16, u32, u64, u128, i8, i16, i32, i64, i128, usize, f32, f64, (f32, f32), (f64, f64), ((f64, f64), f64), ExtrinsicObject
         ])], (self, other))
     }
 }
@@ -1213,6 +1243,9 @@ impl Clone for AnyObject {
 
                 if type_ids == &vec![TypeId::of::<f64>(), TypeId::of::<ExtrinsicObject>()] {
                     return clone_tuple2::<f64, ExtrinsicObject>(self).unwrap();
+                }
+                if type_ids == &vec![TypeId::of::<(f64, f64)>(), TypeId::of::<f64>()] {
+                    return clone_tuple2::<(f64, f64), f64>(self).unwrap();
                 }
 
                 dispatch!(clone_tuple2, [

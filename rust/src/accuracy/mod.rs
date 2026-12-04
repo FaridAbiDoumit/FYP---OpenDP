@@ -272,3 +272,59 @@ where
         }
     }
 }
+
+fn check_ldp_tv(epsilon: f64, eta: f64) -> Fallible<f64> {
+    use crate::traits::{InfAdd, InfDiv, InfExp, InfExpM1};
+    if !(epsilon.is_finite() && epsilon > 0.0) {
+        return fallible!(FailedMap, "epsilon ({epsilon}) must be positive and finite");
+    }
+    // upper bound on tanh(epsilon / 2) = (e^eps - 1) / (e^eps + 1)
+    let tanh_up = if epsilon > 40.0 {
+        1.0
+    } else {
+        epsilon
+            .inf_exp_m1()?
+            .inf_div(&epsilon.neg_inf_exp()?.neg_inf_add(&1.0)?)?
+            .min(1.0)
+    };
+    if eta.is_nan() || eta < 0.0 || eta > tanh_up {
+        return fallible!(FailedMap, "eta ({eta}) must be in [0, tanh(epsilon / 2)]");
+    }
+    Ok(tanh_up)
+}
+
+#[bootstrap(returns(c_type = "FfiResult<AnyObject *>"))]
+/// Largest KL-divergence contraction coefficient of an epsilon-LDP channel with eta-TV:
+/// `eta (e^epsilon - 1) / (e^epsilon + 1)` (Ghazi & Issa, Theorem 5). Rounded up.
+///
+/// # Arguments
+/// * `epsilon` - local-DP parameter, positive and finite
+/// * `eta` - total-variation parameter, in `[0, tanh(epsilon/2)]`
+pub fn ldp_kl_contraction(epsilon: f64, eta: f64) -> Fallible<f64> {
+    use crate::traits::InfMul;
+    let tanh_up = check_ldp_tv(epsilon, eta)?;
+    Ok(eta.inf_mul(&tanh_up)?.min(1.0))
+}
+
+#[bootstrap(returns(c_type = "FfiResult<AnyObject *>"))]
+/// Upper bound on the chi-squared divergence between the output marginals of an
+/// epsilon-LDP, eta-TV channel: `4 eta (e^epsilon - 1)(e^-epsilon + 1) tv_in^2` (Ghazi & Issa, Theorem 6),
+/// where `tv_in` is the total variation between the input distributions. Rounded up.
+///
+/// # Arguments
+/// * `epsilon` - local-DP parameter, positive and finite
+/// * `eta` - total-variation parameter, in `[0, tanh(epsilon/2)]`
+/// * `tv_in` - total variation between the two input distributions, in `[0, 1]`
+pub fn ldp_chi2_bound(epsilon: f64, eta: f64, tv_in: f64) -> Fallible<f64> {
+    use crate::traits::{InfAdd, InfExp, InfExpM1, InfMul};
+    check_ldp_tv(epsilon, eta)?;
+    if tv_in.is_nan() || !(0.0..=1.0).contains(&tv_in) {
+        return fallible!(FailedMap, "tv_in ({tv_in}) must be in [0, 1]");
+    }
+    4.0f64
+        .inf_mul(&eta)?
+        .inf_mul(&epsilon.inf_exp_m1()?)?
+        .inf_mul(&(-epsilon).inf_exp()?.inf_add(&1.0)?)?
+        .inf_mul(&tv_in)?
+        .inf_mul(&tv_in)
+}

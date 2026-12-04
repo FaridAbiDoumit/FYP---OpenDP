@@ -1,0 +1,47 @@
+\documentclass{article}
+\input{../../../../lib.sty}
+
+\title{\texttt{NoisePrivacyMap<L1Distance<RBig>, WithTV<MaxDivergence>> for ZExpFamily<1>}}
+\author{OpenDP TV extension}
+\date{}
+
+\begin{document}
+\maketitle
+
+\contrib
+Proves the total-variation map of the discrete Laplace mechanism (\texttt{discrete\_laplace\_tv} in \texttt{mod.rs}).
+
+\subsection*{Precondition}
+\texttt{scale} $= t \ge 0$ is the scale of discrete Laplace noise on $\mathbb{Z}$, $P(X = x) \propto e^{-|x|/t}$,
+added independently to each coordinate of an integer vector.
+
+\subsection*{Postcondition}
+\begin{theorem}
+For integer vectors $x, x'$ with $\|x - x'\|_1 \le d_{in}$, the map returns $(\epsilon, \eta)$ where $\epsilon$ is the existing
+max-divergence map and $d_{TV}(x + Z, x' + Z) \le \eta$.
+\end{theorem}
+
+\begin{proof}
+The shift $s = x - x'$ is an integer vector, so $m := \|s\|_1 \le \lfloor d_{in} \rfloor$.
+If $m = 0$ the distributions are equal. If $t = 0$ the bound 1 is trivial.
+
+\textbf{One coordinate.} Let $c = e^{-1/t}$ and $X$ discrete Laplace. Since the pmf is symmetric and decreasing in $|x|$,
+$P_0(x) \ge P_0(x - d)$ exactly when $x < d/2$, so $d_{TV} = P(-d/2 \le X < d/2)$. This equals $1 - c^{d/2}$ for even $d$
+and $1 - 2c^{(d+1)/2}/(1 + c)$ for odd $d$. For $d = 1$ it is $(1 - c)/(1 + c) = 1 - e^{-r}$ with
+$r = \ln\frac{1 + c}{2c} = \frac{1}{2t} + \ln\cosh\frac{1}{2t}$.
+For larger $d$: even $d = 2j$ needs $c^{j} \ge e^{-2jr}$, i.e. $(1 + c)/(2\sqrt{c}) \ge 1$ (AM-GM);
+odd $d = 2j + 1$ needs $2c^{j+1}/(1 + c) \ge (2c/(1+c))^{2j+1}$, i.e. $((1 + c)^2/(4c))^j \ge 1$ (AM-GM).
+So every coordinate shifted by $d_i$ has $d_{TV} \le 1 - e^{-r d_i}$.
+
+\textbf{Vectors.} Coupling each coordinate maximally and independently,
+$d_{TV} \le P(\exists i: X_i \ne Y_i) = 1 - \prod_i (1 - d_{TV,i}) \le 1 - e^{-r \sum_i d_i} \le 1 - e^{-r m}$.
+
+\textbf{Arithmetic.} $\ln\cosh u \le u^2/2$, so $r m \le x := m/(2t) + m/(8t^2)$, computed exactly in \texttt{RBig} and rounded up
+by \texttt{inf\_cast}. $1 - e^{-x}$ is the negation of $\mathrm{expm1}(-x)$ rounded down, hence an upper bound.
+\texttt{tighten} for \texttt{MaxDivergence} then preserves validity.
+
+\textbf{Floats.} For float inputs, \texttt{make\_float\_to\_bigint} maps $d_{in}$ to a bound on the lattice-unit $L_1$ distance
+and the output is a post-processing of the integer output, so the TV bound carries over (data processing).
+The continuous-Laplace formula $1 - e^{-d/2t}$ is \emph{not} an upper bound here: for $d = 1$, $\tanh(1/2t) > 1 - e^{-1/2t}$.
+\end{proof}
+\end{document}

@@ -31,6 +31,11 @@ mod privacy_filter;
 pub use privacy_filter::*;
 
 #[cfg(feature = "contrib")]
+mod tv;
+#[cfg(feature = "contrib")]
+pub use crate::combinators::tv::*;
+
+#[cfg(feature = "contrib")]
 mod fix_delta;
 #[cfg(feature = "contrib")]
 pub use crate::combinators::fix_delta::*;
