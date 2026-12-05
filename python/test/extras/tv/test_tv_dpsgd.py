@@ -20,7 +20,8 @@ def test_gdp_delta_matches_mpmath():
             got = gdp_delta(mu, eps)
             assert got >= ref
             assert math.isclose(got, ref, rel_tol=1e-9, abs_tol=1e-300)
-    assert math.isclose(gdp_delta(1.3, 0.0), gdp_tv(1.3), rel_tol=1e-12)
+    # gdp_delta pads for its float error, so it may sit slightly above gdp_tv
+    assert math.isclose(gdp_delta(1.3, 0.0), gdp_tv(1.3), rel_tol=1e-11)
 
 
 def test_one_step_matches_subsampled_gaussian():

@@ -50,3 +50,15 @@ from opendp.core import as_array, new_function, new_queryable
 from opendp.context import *
 
 __all__ = ["t", "m", "c"]
+
+
+def __getattr__(name):
+    # dp.tv imports numpy at load time, so load it on first use:
+    # the base install, without numpy, can still import the prelude.
+    if name == "tv":
+        import importlib
+
+        tv = importlib.import_module("opendp.extras.tv")
+        globals()["tv"] = tv
+        return tv
+    raise AttributeError(f"module {__name__!r} has no attribute {name!r}")

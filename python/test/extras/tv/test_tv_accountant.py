@@ -384,3 +384,17 @@ def test_binomial_epsilon_for_tiny_delta():
     e = fast.epsilon(1e-250)
     assert exact.delta(e) <= 1e-250
     assert e == pytest.approx(exact.epsilon(1e-250), rel=1e-6)
+
+
+@pytest.mark.parametrize(
+    "mu, eps",
+    [(3.2e-7, 7.3e-7), (2.77e-7, 8.33e-6), (0.0101, 0.0998), (0.0192, 0.187), (0.0107, 0.0785), (1.0, 0.5), (5.0, 3.0)],
+)
+def test_gdp_delta_never_below_exact(mu, eps):
+    # the two Phi terms nearly cancel; float error in them used to make delta come out low
+    mp.mp.dps = 60
+    m, e = mp.mpf(mu), mp.mpf(eps)
+    exact = mp.ncdf(-e / m + m / 2) - mp.e**e * mp.ncdf(-e / m - m / 2)
+    got = gdp_delta(mu, eps)
+    assert got >= exact
+    assert got <= exact * (1 + 1e-3)

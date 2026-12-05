@@ -254,6 +254,9 @@ def test_extras_docstring_installs(py_path):
         extra = "ibis"
     elif "mbi" in namespace:
         extra = "mbi"
+    elif namespace == "dp.tv":
+        # numpy and scipy, which scikit-learn brings
+        extra = "scikit-learn"
     elif "examples" in namespace:
         pytest.skip("dp.examples does not need extra installs")
     expected = f"""

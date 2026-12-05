@@ -9,7 +9,7 @@ import numpy as np
 
 from opendp.extras.tv._accountant import TVAccountant
 from opendp.extras.tv._calculators import gdp_tv
-from opendp.extras.tv._numerics import TVParameterError, check_nonneg, check_unit, log_phi, up
+from opendp.extras.tv._numerics import ULP, TVParameterError, check_nonneg, check_unit, log_phi, up
 from opendp.extras.tv._subsample import amplify_tv
 
 __all__ = ["gdp_delta", "DPSGDProfile", "dpsgd_tv_profile", "OpacusTVAccountant"]
@@ -26,12 +26,21 @@ def gdp_delta(mu: float, epsilon: float) -> float:
         return 0.0
     if math.isinf(mu):
         return 1.0
-    log_a = log_phi(-epsilon / mu + mu / 2.0)
-    log_b = epsilon + log_phi(-epsilon / mu - mu / 2.0)
+    ratio, half = epsilon / mu, mu / 2.0
+    x_a, x_b = -ratio + half, -ratio - half
+    log_a = log_phi(x_a)
+    log_b = epsilon + log_phi(x_b)
     if log_a == -math.inf:
         return 0.0
-    value = math.exp(log_a) * -math.expm1(min(0.0, log_b - log_a))
-    # log_phi is accurate to a few ulps; pad generously relative to the result
+    # The result is a difference of two close terms, so bound the absolute error of
+    # each log term and take the worst case. Rounding x by dx moves log Phi(x) by at most
+    # (|x| + 1) dx, since d/dx log Phi(x) = phi(x)/Phi(x) <= |x| + 1; log_ndtr itself is
+    # accurate to a few ulps of its value.
+    dx = 4 * ULP * (ratio + half)
+    err_a = 8 * ULP * abs(log_a) + (abs(x_a) + 1.0) * dx
+    err_b = 8 * ULP * abs(log_b) + (abs(x_b) + 1.0) * dx + 2 * ULP * epsilon
+    gap_low = (log_b - log_a) - (err_a + err_b) - 2 * ULP * abs(log_b - log_a)
+    value = math.exp(log_a + err_a) * -math.expm1(min(0.0, gap_low))
     return min(1.0, up(value * (1.0 + 1e-12), 2))
 
 
