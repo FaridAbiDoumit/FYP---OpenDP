@@ -56,6 +56,10 @@ def amplify_tv(epsilon: float, delta: float, eta: Optional[float], p: float) -> 
         return TVParams(epsilon, delta, eta)
     if epsilon == 0.0:
         new_eps = 0.0
+    elif epsilon > 700.0:
+        # e^eps overflows: ln(1 + p(e^eps - 1)) = eps + ln(p + (1 - p) e^-eps)
+        inner = min(1.0, up(p + up(up(1.0 - p, 1) * math.exp(-epsilon), 1), 1))
+        new_eps = up(epsilon + up(math.log(inner), 2), 1)
     else:
         new_eps = up(math.log1p(up(p * up(math.expm1(epsilon), 2), 1)), 2)
     new_delta = min(1.0, up(p * delta, 1)) if delta > 0.0 else 0.0

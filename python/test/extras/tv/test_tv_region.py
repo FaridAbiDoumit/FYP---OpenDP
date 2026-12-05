@@ -121,3 +121,33 @@ def test_erasure_params():
     assert eps == 1.0 and delta == pytest.approx(0.75e-3) and eta == pytest.approx(0.225)
     with pytest.raises(TVParameterError):
         erase_params(1.0, 0.0, 0.3, 1.5)
+
+
+def test_amplify_large_epsilon():
+    # e^eps used to overflow for eps above ~709
+    eps, delta, eta = amplify_tv(800.0, 0.0, 0.4, 0.5)
+    assert eps >= 800.0 + math.log(0.5) and eps == pytest.approx(800.0 + math.log(0.5), rel=1e-15)
+    assert delta == 0.0 and eta == pytest.approx(0.2)
+
+
+def test_group_privacy_large_epsilon():
+    # e^{d eps} used to overflow
+    eps, delta, eta = group_privacy_tv(400.0, 1e-300, 0.5, 2)
+    assert eps >= 800.0
+    # delta (e^{2 eps} - 1) / (e^eps - 1) = delta (e^eps + 1), computed in log space
+    want = math.exp(math.log(1e-300) + 400.0)
+    assert delta >= want and delta == pytest.approx(want, rel=1e-12)
+
+
+def test_pure_dp_never_reports_epsilon_zero_for_infinite_epsilon():
+    # check_params encodes eps = inf as (0, eta, eta); pure-DP maps used to drop delta and claim eps = 0
+    from opendp.extras.tv import amplify_without_replacement_tv
+
+    population_map = amplify_without_replacement_tv(lambda d: (math.inf, 0.4), 100, 10)
+    eps, eta = population_map(1)
+    assert eps == math.inf and eta == pytest.approx(0.04)
+    eps, eta = population_map(3)
+    assert eps == math.inf and eta == pytest.approx(0.12)
+    # a finite pure guarantee is unchanged
+    eps, eta = amplify_without_replacement_tv(lambda d: (1.0, 0.3), 100, 10)(1)
+    assert 0.0 < eps < 1.0 and eta == pytest.approx(0.03)

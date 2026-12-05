@@ -360,3 +360,27 @@ def test_epsilon_inverse_is_sound():
 
 def test_kairouz_helper():
     assert rel(kairouz_delta(1.0, 0.0, 3, 1.0), kairouz_closed_form(1.0, 0.0, 3, 1)) < 1e-12
+
+
+# --- regressions: binomial engine -------------------------------------------------
+
+
+@pytest.mark.parametrize("eps, delta, eta, k", [(1.0, 0.0, 3.7e-9, 257), (0.5, 1e-6, 1.0001e-6, 400), (0.5, 0.0, 1e-6, 1000)])
+def test_binomial_engine_never_below_direct_for_small_beta(eps, delta, eta, k):
+    # beta = 1 - p0 used to cancel when beta was small and under-report delta
+    fast = TVAccountant(method="binomial").add(eps, delta, eta, count=k)
+    exact = TVAccountant(method="direct").add(eps, delta, eta, count=k)
+    for e in [0.0, 0.5 * eps, 2.0 * eps]:
+        want = exact.delta(e)
+        got = fast.delta(e)
+        assert got >= want, (e, got, want)  # one-sided: never claim more privacy
+        assert got <= want * (1 + 1e-9) + 1e-300
+
+
+def test_binomial_epsilon_for_tiny_delta():
+    # an early return used to drop the bound on the discarded mixture weights
+    fast = TVAccountant(method="binomial").add(0.3, 0.0, 0.05, count=2000)
+    exact = TVAccountant(method="direct").add(0.3, 0.0, 0.05, count=2000)
+    e = fast.epsilon(1e-250)
+    assert exact.delta(e) <= 1e-250
+    assert e == pytest.approx(exact.epsilon(1e-250), rel=1e-6)

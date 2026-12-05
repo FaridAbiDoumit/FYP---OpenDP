@@ -350,7 +350,9 @@ class _Built:
         g = self.finite[0]
         lp, l0, lm = g.log_probs
         self.bin_k = g.count
-        self.bin_beta = 1.0 - math.exp(l0) if l0 > -math.inf else 1.0
+        # beta = p+ + p-, not 1 - p0: the subtraction cancels when beta is small.
+        # Rounding beta up is conservative: the composed profile grows with eta.
+        self.bin_beta = min(1.0, up(math.exp(lp) + math.exp(lm), 4)) if l0 > -math.inf else 1.0
         self.bin_q = math.exp(lp - np.logaddexp(lp, lm))
         self.bin_eps = g.n * self.grid
         k = g.count
@@ -358,10 +360,11 @@ class _Built:
         self.rel_pad = 1e-12 * (2.0 + 1.0 / -math.expm1(-2.0 * self.bin_eps)) + 16 * ULP * (k + 1) * math.log(k + 2)
         m = np.arange(k + 1)
         log_w = _log_binom_pmf(m, k, self.bin_beta)
-        # only mixture weights within 75 nats of the largest matter; the rest is
-        # bounded by its total mass (each inner expectation is at most 1)
+        # keep every mixture weight that a float can hold; the rest (below
+        # e^-745 each) is bounded by its total mass (each inner expectation is at most 1).
+        # A tighter cutoff would put a floor under delta and make epsilon(tiny delta) loose.
         top = log_w.max()
-        keep = log_w >= top - 75.0
+        keep = log_w >= top - 750.0
         self.bin_m, self.bin_log_w = m[keep], log_w[keep]
         dropped = log_w[~keep]
         self.bin_dropped = float(np.exp(dropped).sum()) if dropped.size else 0.0
@@ -378,7 +381,8 @@ class _Built:
         u0 = np.where(eps * (2 * u0 - m) > eps_prime, u0, u0 + 1)
         valid = u0 <= m
         if not valid.any():
-            return 0.0
+            # the dropped mixture weights may still reach eps', so keep their bound
+            return self.bin_dropped
         m, u0, log_w = m[valid], u0[valid], log_w[valid]
         with np.errstate(divide="ignore", invalid="ignore"):
             first = _log_binom_pmf(u0, m, q) + np.log(-np.expm1(eps_prime - eps * (2 * u0 - m)))

@@ -149,6 +149,15 @@ def make_drop_tv(measurement):
     )
 
 
+def _pure_d_out(eps: float, delta: float, eta: float) -> tuple[float, float]:
+    """(eps, eta) for a WithTV(MaxDivergence) map.
+
+    check_params encodes epsilon = inf as (0, eta, eta), so a positive delta here
+    means there is no pure-DP guarantee: report epsilon = inf, never epsilon = 0.
+    """
+    return (math.inf if delta > 0.0 else eps), eta
+
+
 def _triple(kind: str, d_out) -> tuple[float, float, float]:
     inner, eta = d_out
     if kind == "pure":
@@ -348,7 +357,7 @@ def make_erasure(measurement, alpha: float):
     def privacy_map(d_in):
         eps, delta, eta = _triple(kind, measurement.map(d_in))
         eps, delta, eta = erase_params(eps, delta, eta, alpha)
-        return (eps, eta) if kind == "pure" else ((eps, delta), eta)
+        return _pure_d_out(eps, delta, eta) if kind == "pure" else ((eps, delta), eta)
 
     return dp.m.make_user_measurement(
         measurement.input_domain,
@@ -379,6 +388,11 @@ def group_privacy_tv(epsilon: float, delta: float, eta: float, group_size: int):
         delta_g = 0.0
     elif epsilon == 0.0:
         delta_g = min(1.0, up(delta * d))
+    elif eps_g > 700.0:
+        # e^eps_g overflows: (e^{d eps} - 1)/(e^eps - 1) = e^{(d-1) eps} (1 - e^{-d eps}) / (1 - e^{-eps})
+        log_ratio = up(up((d - 1) * epsilon) + up(math.log1p(-math.exp(-eps_g)) - math.log1p(-math.exp(-epsilon)), 2), 2)
+        log_delta_g = up(math.log(delta) + log_ratio, 2)
+        delta_g = 1.0 if log_delta_g >= 0.0 else min(1.0, up(math.exp(log_delta_g), 2))
     else:
         delta_g = min(1.0, up(delta * up(math.expm1(eps_g) / math.expm1(epsilon), 2)))
     eta_g = min(1.0, up(eta * d))
@@ -400,6 +414,6 @@ def amplify_without_replacement_tv(privacy_map: Callable[[int], Any], population
 
     def population_map(d_in: int):
         e, dl, et = group_privacy_tv(*adjacent, d_in)
-        return (e, et) if pure else ((e, dl), et)
+        return _pure_d_out(e, dl, et) if pure else ((e, dl), et)
 
     return population_map
